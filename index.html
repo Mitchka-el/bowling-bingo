@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Bowling Bingo</title>
+  <!-- Tailwind CSS voor responsieve opmaak en moderne styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slateDark: '#0f172a',
+            slatePanel: '#1e293b',
+            slateSoft: '#273549',
+            slateBorder: '#334155',
+            skyAccent: '#38bdf8',
+            bingoGreen: '#22c55e',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtiele animaties, safe-area ondersteuning en responsieve schaalregels */
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      padding-top: max(1rem, env(safe-area-inset-top));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+      overflow-x: hidden;
+    }
+
+    button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Vloeiende typografie op basis van schermbreedte */
+    .app-title {
+      font-size: clamp(1.35rem, 2.5vw + 0.8rem, 2rem);
+    }
+
+    .player-title {
+      font-size: clamp(1.1rem, 1.5vw + 0.7rem, 1.35rem);
+    }
+
+    .cell-symbol {
+      font-size: clamp(1.05rem, 1.8vw + 0.6rem, 1.35rem);
+    }
+
+    /* Subtiel kleuraccent voor Strikes (X) en Spares (/) in ongevinkte staat */
+    .cell-strike:not(.is-checked) {
+      border-color: rgba(245, 158, 11, 0.35);
+      background-color: rgba(245, 158, 11, 0.08);
+    }
+
+    .cell-strike:not(.is-checked) .cell-symbol {
+      color: #fbbf24;
+    }
+
+    .cell-spare:not(.is-checked) {
+      border-color: rgba(168, 85, 247, 0.35);
+      background-color: rgba(168, 85, 247, 0.08);
+    }
+
+    .cell-spare:not(.is-checked) .cell-symbol {
+      color: #c084fc;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .bingo-glow {
+      box-shadow: 0 0 0 1px #22c55e, 0 12px 30px rgba(34, 197, 94, 0.16);
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.12) 0%, #1e293b 48%);
+    }
+
+    /* Mobiel Portret: compactere marges en schermvullende knoppen */
+    @media (max-width: 480px) {
+      .bingo-grid {
+        gap: 6px;
+      }
+
+      .cell-btn {
+        min-height: 46px;
+      }
+
+      .header-actions {
+        width: 100%;
+      }
+
+      .header-actions button {
+        flex: 1 1 auto;
+        text-align: center;
+      }
+    }
+
+    /* Mobiel Landscape (telefoon gekanteld): compacte hoogte zodat de hele kaart zichtbaar blijft */
+    @media (orientation: landscape) and (max-height: 540px) {
+      body {
+        padding-top: max(0.5rem, env(safe-area-inset-top));
+        padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+      }
+
+      .app-header {
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.75rem;
+        flex-wrap: nowrap;
+      }
+
+      .app-subtitle {
+        display: none;
+      }
+
+      .players-board {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 0.75rem;
+      }
+
+      .player-card {
+        padding: 0.75rem;
+        gap: 0.5rem;
+      }
+
+      .bingo-grid {
+        gap: 5px;
+      }
+
+      .cell-btn {
+        aspect-ratio: auto;
+        min-height: 38px;
+        padding: 4px 2px;
+      }
+
+      .cell-hint {
+        display: none;
+      }
+
+      .bingo-banner {
+        padding: 0.4rem 0.6rem;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-400 selection:text-slate-950">
+
+  <div class="max-w-6xl mx-auto">
+    <!-- Hoofdkop met acties -->
+    <header class="app-header flex flex-wrap justify-between items-center gap-3 pb-5 mb-6 border-b border-slate-700">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl" aria-hidden="true">🎳</span>
+          <h1 class="app-title font-extrabold tracking-tight text-slate-50 truncate">Bowling Bingo</h1>
+        </div>
+        <p class="app-subtitle mt-1 text-sm sm:text-base text-slate-400">
+          Vink per speler af wat je gooit: -, 1 t/m 9, twee spares (/) en drie strikes (X).
+        </p>
+      </div>
+
+      <div class="header-actions flex flex-wrap items-center gap-2">
+        <button
+          id="editPlayersBtn"
+          type="button"
+          class="hidden px-3.5 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent active:scale-95 transition"
+        >
+          Spelers aanpassen
+        </button>
+        <button
+          id="resetChecksBtn"
+          type="button"
+          class="hidden px-3.5 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-red-500/15 text-red-300 border border-red-500/35 hover:bg-red-500/25 active:scale-95 transition"
+        >
+          Kaarten leegmaken
+        </button>
+      </div>
+    </header>
+
+    <!-- Instelscherm voor aantal spelers en namen -->
+    <section id="setupSection" class="bg-slatePanel border border-slateBorder rounded-2xl p-4 sm:p-6 mb-6 shadow-xl animate-pop">
+      <div class="space-y-4 sm:space-y-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="playerCountInput" class="font-semibold text-slate-100">
+            Aantal spelers:
+          </label>
+          <input
+            id="playerCountInput"
+            type="number"
+            min="1"
+            max="12"
+            value="2"
+            class="w-20 sm:w-24 bg-slateDark text-slate-50 border border-slateBorder rounded-xl px-3 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-skyAccent"
+          />
+          <button
+            id="applyCountBtn"
+            type="button"
+            class="w-full sm:w-auto px-4 py-2.5 rounded-xl font-semibold text-sm bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent active:scale-95 transition"
+          >
+            Naamvelden bijwerken
+          </button>
+          <span class="text-xs sm:text-sm text-slate-400">(1 tot 12 spelers)</span>
+        </div>
+
+        <!-- Dynamisch gegenereerde naamvelden -->
+        <div id="namesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+        <div class="pt-1">
+          <button
+            id="startGameBtn"
+            type="button"
+            class="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-slate-950 bg-skyAccent hover:bg-sky-300 active:scale-95 transition shadow-lg shadow-sky-500/20"
+          >
+            Start Bowling Bingo
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Speelbord met bingokaarten per speler -->
+    <section id="gameSection" class="hidden">
+      <div id="playersBoard" class="players-board grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+    </section>
+  </div>
+
+  <!-- Aangepaste bevestigingsdialoog (vervangt confirm() volgens richtlijnen) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slatePanel border border-slateBorder rounded-2xl max-w-sm w-full p-5 shadow-2xl animate-pop">
+      <h3 class="text-lg font-bold text-slate-50">Kaarten leegmaken?</h3>
+      <p class="mt-1.5 text-sm text-slate-300">
+        Weet je zeker dat je alle afgevinkte hokjes voor elke speler wilt wissen?
+      </p>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button
+          id="cancelResetBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl font-semibold text-sm bg-slateSoft text-slate-200 border border-slateBorder hover:border-slate-500 transition"
+        >
+          Annuleren
+        </button>
+        <button
+          id="confirmResetBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl font-semibold text-sm bg-red-500 text-white hover:bg-red-400 transition"
+        >
+          Ja, leegmaken
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // De 15 verplichte hokjes op elke Bowling Bingo-kaart
+    const TARGET_CELLS = [
+      { id: "miss", label: "-", hint: "0 pins" },
+      { id: "1", label: "1", hint: "1 pin" },
+      { id: "2", label: "2", hint: "2 pins" },
+      { id: "3", label: "3", hint: "3 pins" },
+      { id: "4", label: "4", hint: "4 pins" },
+      { id: "5", label: "5", hint: "5 pins" },
+      { id: "6", label: "6", hint: "6 pins" },
+      { id: "7", label: "7", hint: "7 pins" },
+      { id: "8", label: "8", hint: "8 pins" },
+      { id: "9", label: "9", hint: "9 pins" },
+      { id: "spare-1", label: "/", hint: "Spare 1" },
+      { id: "spare-2", label: "/", hint: "Spare 2" },
+      { id: "strike-1", label: "X", hint: "Strike 1" },
+      { id: "strike-2", label: "X", hint: "Strike 2" },
+      { id: "strike-3", label: "X", hint: "Strike 3" }
+    ];
+
+    const STORAGE_KEY = "bowling_bingo_state_v1";
+
+    // DOM-elementen ophalen
+    const setupSection = document.getElementById("setupSection");
+    const gameSection = document.getElementById("gameSection");
+    const playerCountInput = document.getElementById("playerCountInput");
+    const applyCountBtn = document.getElementById("applyCountBtn");
+    const namesContainer = document.getElementById("namesContainer");
+    const startGameBtn = document.getElementById("startGameBtn");
+    const playersBoard = document.getElementById("playersBoard");
+    const editPlayersBtn = document.getElementById("editPlayersBtn");
+    const resetChecksBtn = document.getElementById("resetChecksBtn");
+
+    const confirmModal = document.getElementById("confirmModal");
+    const cancelResetBtn = document.getElementById("cancelResetBtn");
+    const confirmResetBtn = document.getElementById("confirmResetBtn");
+
+    // Hulpfunctie voor veilige unieke ID's
+    function generateId() {
+      if (typeof crypto !== "undefined" && crypto.randomUUID) {
+        return crypto.randomUUID();
+      }
+      return "id-" + Math.random().toString(36).substring(2, 11);
+    }
+
+    // Applicatiestatus
+    let state = {
+      started: false,
+      players: [
+        { id: generateId(), name: "Speler 1", checked: {} },
+        { id: generateId(), name: "Speler 2", checked: {} }
+      ]
+    };
+
+    // Status opslaan in localStorage
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Negeer opslagfouten in privémodus of beperkte iframe-omgevingen
+      }
+    }
+
+    // Status laden uit localStorage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.players) && parsed.players.length > 0) {
+          state = {
+            started: Boolean(parsed.started),
+            players: parsed.players.map((p, idx) => ({
+              id: p.id || `player-${idx}`,
+              name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : `Speler ${idx + 1}`,
+              checked: p.checked && typeof p.checked === "object" ? p.checked : {}
+            }))
+          };
+        }
+      } catch (e) {
+        // Gebruik standaardstatus bij ongeldige opgeslagen data
+      }
+    }
+
+    // Teken de invoervelden voor spelersnamen
+    function renderNameInputs(count, existingNames = []) {
+      const safeCount = Math.max(1, Math.min(12, Number(count) || 1));
+      playerCountInput.value = safeCount;
+      namesContainer.innerHTML = "";
+
+      for (let i = 0; i < safeCount; i++) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex flex-col gap-1.5";
+
+        const label = document.createElement("label");
+        label.htmlFor = `playerName_${i}`;
+        label.className = "text-sm font-semibold text-slate-300";
+        label.textContent = `Naam speler ${i + 1}`;
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.id = `playerName_${i}`;
+        input.placeholder = `Speler ${i + 1}`;
+        input.value = existingNames[i] !== undefined ? existingNames[i] : `Speler ${i + 1}`;
+        input.className = "bg-slateDark text-slate-50 border border-slateBorder rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-skyAccent";
+
+        wrapper.appendChild(label);
+        wrapper.appendChild(input);
+        namesContainer.appendChild(wrapper);
+      }
+    }
+
+    // Tel hoeveel vakjes zijn afgevinkt voor een speler
+    function countChecked(player) {
+      return TARGET_CELLS.reduce((acc, cell) => acc + (player.checked[cell.id] ? 1 : 0), 0);
+    }
+
+    // Teken alle bingokaarten op het bord
+    function renderBoard() {
+      playersBoard.innerHTML = "";
+
+      state.players.forEach((player) => {
+        const checkedCount = countChecked(player);
+        const totalCount = TARGET_CELLS.length;
+        const isBingo = checkedCount === totalCount;
+        const pct = Math.round((checkedCount / totalCount) * 100);
+
+        const card = document.createElement("article");
+        card.className = isBingo
+          ? "player-card bg-slatePanel border border-bingoGreen rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 transition-all bingo-glow"
+          : "player-card bg-slatePanel border border-slateBorder rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 transition-all shadow-lg";
+
+        // Kaartkop met naam en voortgangsbadge
+        const header = document.createElement("div");
+        header.className = "flex justify-between items-center gap-3";
+
+        const title = document.createElement("h2");
+        title.className = "player-title font-bold text-slate-50 break-words min-w-0";
+        title.textContent = player.name;
+
+        const badge = document.createElement("span");
+        badge.className = isBingo
+          ? "text-xs font-extrabold px-3 py-1.5 rounded-full bg-bingoGreen text-emerald-950 whitespace-nowrap tracking-wide"
+          : "text-xs font-bold px-3 py-1.5 rounded-full bg-slateSoft text-slate-300 whitespace-nowrap";
+        badge.textContent = isBingo ? "BINGO!" : `${checkedCount} / ${totalCount}`;
+
+        header.appendChild(title);
+        header.appendChild(badge);
+        card.appendChild(header);
+
+        // Voortgangsbalk
+        const progressWrap = document.createElement("div");
+        progressWrap.className = "w-full h-2 bg-slateDark rounded-full overflow-hidden";
+        const progressFill = document.createElement("div");
+        progressFill.className = `h-full transition-all duration-200 ${isBingo ? "bg-bingoGreen" : "bg-skyAccent"}`;
+        progressFill.style.width = `${pct}%`;
+        progressWrap.appendChild(progressFill);
+        card.appendChild(progressWrap);
+
+        // Bingomeliding bij 15/15
+        if (isBingo) {
+          const banner = document.createElement("div");
+          banner.className = "bingo-banner bg-bingoGreen/20 border border-bingoGreen text-green-200 rounded-xl px-3.5 py-2.5 font-bold text-sm text-center animate-pop";
+          banner.textContent = `🎉 Bingo voor ${player.name}! Alle 15 hokjes afgevinkt.`;
+          card.appendChild(banner);
+        }
+
+        // 5x3 raster met de 15 hokjes
+        const grid = document.createElement("div");
+        grid.className = "bingo-grid grid grid-cols-5 gap-2";
+
+        TARGET_CELLS.forEach((cell) => {
+          const isChecked = Boolean(player.checked[cell.id]);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("aria-pressed", String(isChecked));
+          btn.title = `${player.name}: ${cell.label} (${cell.hint})`;
+
+          // Bepaal eventuele visuele klasse voor strikes en spares
+          let specialClass = "";
+          if (cell.label === "X") specialClass = " cell-strike";
+          if (cell.label === "/") specialClass = " cell-spare";
+
+          btn.className = isChecked
+            ? `cell-btn is-checked${specialClass} relative aspect-square min-h-[50px] w-full rounded-xl bg-bingoGreen/20 border border-bingoGreen text-green-300 font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition`
+            : `cell-btn${specialClass} relative aspect-square min-h-[50px] w-full rounded-xl bg-slateSoft border border-slateBorder text-slate-100 hover:border-skyAccent font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition`;
+
+          const mainLabel = document.createElement("span");
+          mainLabel.className = "cell-symbol leading-none";
+          mainLabel.textContent = cell.label;
+
+          const hintLabel = document.createElement("span");
+          hintLabel.className = `cell-hint text-[10px] font-medium leading-none mt-1 ${isChecked ? "text-green-300/90" : "text-slate-400"}`;
+          hintLabel.textContent = cell.hint;
+
+          btn.appendChild(mainLabel);
+          btn.appendChild(hintLabel);
+
+          if (isChecked) {
+            const checkMark = document.createElement("span");
+            checkMark.className = "absolute top-1 right-1.5 text-xs font-extrabold text-bingoGreen";
+            checkMark.textContent = "✓";
+            btn.appendChild(checkMark);
+          }
+
+          btn.addEventListener("click", () => {
+            player.checked[cell.id] = !isChecked;
+            saveState();
+            renderBoard();
+          });
+
+          grid.appendChild(btn);
+        });
+
+        card.appendChild(grid);
+        playersBoard.appendChild(card);
+      });
+    }
+
+    // Schakel naar het instelscherm
+    function showSetup() {
+      state.started = false;
+      saveState();
+      setupSection.classList.remove("hidden");
+      gameSection.classList.add("hidden");
+      editPlayersBtn.classList.add("hidden");
+      resetChecksBtn.classList.add("hidden");
+      renderNameInputs(
+        state.players.length,
+        state.players.map((p) => p.name)
+      );
+    }
+
+    // Schakel naar het bingobord
+    function showGame() {
+      state.started = true;
+      saveState();
+      setupSection.classList.add("hidden");
+      gameSection.classList.remove("hidden");
+      editPlayersBtn.classList.remove("hidden");
+      resetChecksBtn.classList.remove("hidden");
+      renderBoard();
+    }
+
+    // Event listeners voor instellingen en acties
+    applyCountBtn.addEventListener("click", () => {
+      const currentValues = Array.from(namesContainer.querySelectorAll("input")).map((el) => el.value);
+      renderNameInputs(playerCountInput.value, currentValues);
+    });
+
+    playerCountInput.addEventListener("change", () => {
+      const currentValues = Array.from(namesContainer.querySelectorAll("input")).map((el) => el.value);
+      renderNameInputs(playerCountInput.value, currentValues);
+    });
+
+    startGameBtn.addEventListener("click", () => {
+      const inputs = Array.from(namesContainer.querySelectorAll("input"));
+      const oldPlayers = state.players;
+
+      state.players = inputs.map((input, index) => {
+        const cleanName = input.value.trim() || `Speler ${index + 1}`;
+        const existing = oldPlayers[index];
+        return {
+          id: existing ? existing.id : generateId(),
+          name: cleanName,
+          checked: existing && existing.checked ? existing.checked : {}
+        };
+      });
+
+      showGame();
+    });
+
+    editPlayersBtn.addEventListener("click", () => {
+      showSetup();
+    });
+
+    resetChecksBtn.addEventListener("click", () => {
+      confirmModal.classList.remove("hidden");
+    });
+
+    cancelResetBtn.addEventListener("click", () => {
+      confirmModal.classList.add("hidden");
+    });
+
+    confirmResetBtn.addEventListener("click", () => {
+      state.players.forEach((p) => {
+        p.checked = {};
+      });
+      saveState();
+      renderBoard();
+      confirmModal.classList.add("hidden");
+    });
+
+    // Initialiseer de app bij het laden
+    loadState();
+    if (state.started) {
+      showGame();
+    } else {
+      renderNameInputs(
+        state.players.length,
+        state.players.map((p) => p.name)
+      );
+    }
+  </script>
+</body>
+</html>
