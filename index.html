@@ -48,9 +48,11 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Pinch-to-zoom speelbord container: staat verticaal scrollen en 2-vinger pinch toe */
-    #gameSection {
-      touch-action: pan-y pinch-zoom;
+    /* Dynamisch kolommenraster gestuurd door de handmatige regelaar (1, 2, 3 of 4 kolommen) */
+    .players-board {
+      display: grid;
+      grid-template-columns: repeat(var(--grid-cols, 1), minmax(0, 1fr));
+      gap: clamp(0.45rem, 1.5vw, 1.25rem);
     }
 
     /* Dynamisch kolommenraster gestuurd door zoomniveau (1, 2, 3 of 4 kolommen) */
@@ -312,39 +314,34 @@
 
     <!-- Speelbord met bingokaarten per speler -->
     <section id="gameSection" class="hidden">
-      <!-- Subtiele zoom- en weergavebalk (werkt samen met 2-vinger pinch-to-zoom) -->
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 px-3 py-2 rounded-xl bg-slatePanel/90 border border-slateBorder text-xs sm:text-sm">
-        <div class="flex items-center gap-2 text-slate-300">
-          <span aria-hidden="true">🤏</span>
-          <span>Knijp met 2 vingers om in/uit te zoomen (<strong id="colCountLabel" class="text-skyAccent">1 kolom</strong>)</span>
+      <!-- Handmatige kolomregelaar om het aantal spelers naast elkaar in te stellen -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 px-3 py-2.5 rounded-xl bg-slatePanel/90 border border-slateBorder text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center gap-2 text-slate-300">
+          <span>Stel het aantal spelers naast elkaar in:</span>
+          <strong id="colCountLabel" class="px-2 py-0.5 rounded-md bg-slateDark border border-slateBorder text-skyAccent font-bold">1 kolom</strong>
         </div>
         <div class="flex items-center gap-1.5">
           <button
-            id="zoomOutBtn"
+            id="lessColsBtn"
             type="button"
-            title="Uitzoomen (meer spelers naast elkaar)"
-            class="px-2.5 py-1 rounded-lg bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent font-bold active:scale-95 transition"
+            title="Minder spelers naast elkaar (grotere kaarten)"
+            class="px-3 py-1.5 rounded-lg bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent disabled:opacity-40 disabled:pointer-events-none font-semibold active:scale-95 transition"
           >
-            − Uitzoomen
+            Minder
           </button>
           <button
-            id="zoomInBtn"
+            id="moreColsBtn"
             type="button"
-            title="Inzoomen (grotere kaarten)"
-            class="px-2.5 py-1 rounded-lg bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent font-bold active:scale-95 transition"
+            title="Meer spelers naast elkaar (compactere kaarten)"
+            class="px-3 py-1.5 rounded-lg bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent disabled:opacity-40 disabled:pointer-events-none font-semibold active:scale-95 transition"
           >
-            + Inzoomen
+            Meer
           </button>
         </div>
       </div>
 
       <div id="playersBoard" class="players-board"></div>
     </section>
-  </div>
-
-  <!-- Zwevende zoom-indicator tijdens pinch-beweging -->
-  <div id="zoomToast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-slate-900/95 border border-skyAccent/60 text-skyAccent text-xs font-bold shadow-xl pointer-events-none">
-    Weergave: 2 kolommen
   </div>
 
   <!-- Aangepaste bevestigingsdialoog (vervangt confirm() volgens richtlijnen) -->
@@ -406,10 +403,9 @@
     const editPlayersBtn = document.getElementById("editPlayersBtn");
     const resetChecksBtn = document.getElementById("resetChecksBtn");
 
-    const zoomOutBtn = document.getElementById("zoomOutBtn");
-    const zoomInBtn = document.getElementById("zoomInBtn");
+    const lessColsBtn = document.getElementById("lessColsBtn");
+    const moreColsBtn = document.getElementById("moreColsBtn");
     const colCountLabel = document.getElementById("colCountLabel");
-    const zoomToast = document.getElementById("zoomToast");
 
     const confirmModal = document.getElementById("confirmModal");
     const cancelResetBtn = document.getElementById("cancelResetBtn");
@@ -443,8 +439,7 @@
     }
 
     // Pas het aantal kolommen (1 t/m 4) toe op het bord
-    let toastTimer = null;
-    function applyLayoutCols(newCols, showFeedback = false) {
+    function applyLayoutCols(newCols) {
       const clamped = Math.max(1, Math.min(4, Number(newCols) || 1));
       state.cols = clamped;
       playersBoard.style.setProperty("--grid-cols", String(clamped));
@@ -453,17 +448,9 @@
       if (colCountLabel) {
         colCountLabel.textContent = clamped === 1 ? "1 kolom" : `${clamped} kolommen`;
       }
-      if (zoomOutBtn) zoomOutBtn.disabled = clamped >= 4;
-      if (zoomInBtn) zoomInBtn.disabled = clamped <= 1;
+      if (lessColsBtn) lessColsBtn.disabled = clamped <= 1;
+      if (moreColsBtn) moreColsBtn.disabled = clamped >= 4;
 
-      if (showFeedback && zoomToast) {
-        zoomToast.textContent = clamped === 1 ? "Weergave: 1 speler per rij" : `Weergave: ${clamped} spelers naast elkaar`;
-        zoomToast.classList.remove("hidden");
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          zoomToast.classList.add("hidden");
-        }, 1200);
-      }
       saveState();
     }
 
@@ -651,7 +638,7 @@
     function showGame() {
       state.started = true;
       const initialCols = state.cols !== null ? state.cols : getDefaultCols();
-      applyLayoutCols(initialCols, false);
+      applyLayoutCols(initialCols);
       saveState();
       setupSection.classList.add("hidden");
       gameSection.classList.remove("hidden");
@@ -660,76 +647,21 @@
       renderBoard();
     }
 
-    // Two-finger pinch-to-zoom detectie op het speelbord
-    let pinchStartDist = 0;
-    let pinchStartCols = 1;
-    let isPinching = false;
-
-    function getTouchDistance(t1, t2) {
-      const dx = t1.clientX - t2.clientX;
-      const dy = t1.clientY - t2.clientY;
-      return Math.hypot(dx, dy);
-    }
-
-    gameSection.addEventListener("touchstart", (e) => {
-      if (e.touches.length === 2) {
-        isPinching = true;
-        pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
-        pinchStartCols = state.cols !== null ? state.cols : getDefaultCols();
-      }
-    }, { passive: true });
-
-    gameSection.addEventListener("touchmove", (e) => {
-      if (!isPinching || e.touches.length !== 2 || pinchStartDist <= 0) return;
-
-      const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
-      const ratio = currentDist / pinchStartDist;
-
-      // Subtiele visuele meebeweging tijdens het knijpen
-      const clampedVisual = Math.max(0.86, Math.min(1.14, ratio));
-      playersBoard.style.transform = `scale(${clampedVisual})`;
-
-      // Bepaal hoeveel kolommen erbij of eraf moeten bij voldoende knijpbeweging
-      // ratio < 1 betekent vingers naar elkaar toe (uitzoomen -> meer kolommen)
-      // ratio > 1 betekent vingers uit elkaar (inzoomen -> minder kolommen, grotere kaarten)
-      let colDelta = 0;
-      if (ratio <= 0.62) colDelta = 2;
-      else if (ratio <= 0.82) colDelta = 1;
-      else if (ratio >= 1.45) colDelta = -2;
-      else if (ratio >= 1.22) colDelta = -1;
-
-      const targetCols = Math.max(1, Math.min(4, pinchStartCols + colDelta));
-      if (targetCols !== state.cols) {
-        applyLayoutCols(targetCols, true);
-      }
-    }, { passive: true });
-
-    function endPinch() {
-      if (isPinching) {
-        isPinching = false;
-        pinchStartDist = 0;
-        playersBoard.style.transform = "";
-      }
-    }
-
-    gameSection.addEventListener("touchend", endPinch, { passive: true });
-    gameSection.addEventListener("touchcancel", endPinch, { passive: true });
-
-    // Fallback zoomknoppen (+ Inzoomen / - Uitzoomen)
-    zoomOutBtn.addEventListener("click", () => {
+    // Handmatige kolomknoppen ('Minder' en 'Meer')
+    lessColsBtn.addEventListener("click", () => {
       const current = state.cols !== null ? state.cols : getDefaultCols();
-      applyLayoutCols(current + 1, true);
+      applyLayoutCols(current - 1);
     });
 
-    zoomInBtn.addEventListener("click", () => {
+    moreColsBtn.addEventListener("click", () => {
       const current = state.cols !== null ? state.cols : getDefaultCols();
-      applyLayoutCols(current - 1, true);
+      applyLayoutCols(current + 1);
     });
 
-    // Pas standaardkolommen aan bij draaien van scherm als gebruiker nog niet handmatig heeft gezoomd
+    // Pas standaardkolommen aan bij draaien van scherm als gebruiker nog niet handmatig heeft gekozen
     window.addEventListener("resize", () => {
       if (state.started && state.cols === null) {
-        applyLayoutCols(getDefaultCols(), false);
+        applyLayoutCols(getDefaultCols());
       }
     });
 
