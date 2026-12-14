@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover" />
   <title>Bowling Bingo</title>
   <!-- Tailwind CSS voor responsieve opmaak en moderne styling -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -28,6 +28,11 @@
   </script>
   <style>
     /* Subtiele animaties, safe-area ondersteuning en responsieve schaalregels */
+    :root {
+      --grid-cols: 1;
+      --zoom-scale: 1;
+    }
+
     body {
       background-color: #0f172a;
       color: #f8fafc;
@@ -43,17 +48,117 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* Pinch-to-zoom speelbord container: staat verticaal scrollen en 2-vinger pinch toe */
+    #gameSection {
+      touch-action: pan-y pinch-zoom;
+    }
+
+    /* Dynamisch kolommenraster gestuurd door zoomniveau (1, 2, 3 of 4 kolommen) */
+    .players-board {
+      display: grid;
+      grid-template-columns: repeat(var(--grid-cols, 1), minmax(0, 1fr));
+      gap: clamp(0.45rem, 1.5vw, 1.25rem);
+      transition: transform 0.14s ease-out;
+      transform-origin: top center;
+    }
+
     /* Vloeiende typografie op basis van schermbreedte */
     .app-title {
       font-size: clamp(1.35rem, 2.5vw + 0.8rem, 2rem);
     }
 
     .player-title {
-      font-size: clamp(1.1rem, 1.5vw + 0.7rem, 1.35rem);
+      font-size: clamp(1.05rem, 1.5vw + 0.7rem, 1.35rem);
     }
 
     .cell-symbol {
-      font-size: clamp(1.05rem, 1.8vw + 0.6rem, 1.35rem);
+      font-size: clamp(1rem, 1.8vw + 0.6rem, 1.35rem);
+    }
+
+    /* Compacte kaart-aanpassingen wanneer er 2, 3 of 4 kolommen naast elkaar staan */
+    .players-board[data-cols="2"] .player-card {
+      padding: 0.75rem;
+      gap: 0.6rem;
+    }
+    .players-board[data-cols="2"] .player-title {
+      font-size: clamp(0.92rem, 1.8vw, 1.15rem);
+    }
+    .players-board[data-cols="2"] .bingo-grid {
+      gap: 0.3rem;
+    }
+    .players-board[data-cols="2"] .cell-btn {
+      min-height: 40px;
+      border-radius: 0.6rem;
+    }
+    .players-board[data-cols="2"] .cell-symbol {
+      font-size: clamp(0.88rem, 1.9vw, 1.1rem);
+    }
+    .players-board[data-cols="2"] .cell-hint {
+      font-size: 9px;
+    }
+
+    .players-board[data-cols="3"] .player-card {
+      padding: 0.55rem;
+      gap: 0.45rem;
+      border-radius: 0.85rem;
+    }
+    .players-board[data-cols="3"] .player-title {
+      font-size: clamp(0.8rem, 1.4vw, 1rem);
+    }
+    .players-board[data-cols="3"] .player-badge {
+      padding: 0.15rem 0.45rem;
+      font-size: 0.65rem;
+    }
+    .players-board[data-cols="3"] .bingo-grid {
+      gap: 0.22rem;
+    }
+    .players-board[data-cols="3"] .cell-btn {
+      min-height: 32px;
+      aspect-ratio: auto;
+      padding: 0.25rem 0.1rem;
+      border-radius: 0.45rem;
+    }
+    .players-board[data-cols="3"] .cell-symbol {
+      font-size: clamp(0.78rem, 1.5vw, 0.95rem);
+    }
+    .players-board[data-cols="3"] .cell-hint {
+      display: none;
+    }
+    .players-board[data-cols="3"] .bingo-banner {
+      padding: 0.3rem 0.4rem;
+      font-size: 0.7rem;
+    }
+
+    .players-board[data-cols="4"] .player-card {
+      padding: 0.45rem;
+      gap: 0.35rem;
+      border-radius: 0.75rem;
+    }
+    .players-board[data-cols="4"] .player-title {
+      font-size: clamp(0.72rem, 1.2vw, 0.9rem);
+    }
+    .players-board[data-cols="4"] .player-badge {
+      padding: 0.1rem 0.35rem;
+      font-size: 0.6rem;
+    }
+    .players-board[data-cols="4"] .bingo-grid {
+      gap: 0.18rem;
+    }
+    .players-board[data-cols="4"] .cell-btn {
+      min-height: 28px;
+      aspect-ratio: auto;
+      padding: 0.2rem 0.05rem;
+      border-radius: 0.35rem;
+    }
+    .players-board[data-cols="4"] .cell-symbol {
+      font-size: clamp(0.7rem, 1.25vw, 0.85rem);
+    }
+    .players-board[data-cols="4"] .cell-hint {
+      display: none;
+    }
+    .players-board[data-cols="4"] .bingo-banner {
+      padding: 0.25rem 0.35rem;
+      font-size: 0.65rem;
     }
 
     /* Subtiel kleuraccent voor Strikes (X) en Spares (/) in ongevinkte staat */
@@ -89,11 +194,14 @@
       background: linear-gradient(180deg, rgba(34, 197, 94, 0.12) 0%, #1e293b 48%);
     }
 
-    /* Mobiel Portret: compactere marges en schermvullende knoppen */
+    /* Mobiel Portret: compactere marges */
     @media (max-width: 480px) {
       .bingo-grid {
         gap: 6px;
-    /* Mobiel Landscape (telefoon gekanteld): altijd 2 spelers naast elkaar en compacte hoogte */
+      }
+    }
+
+    /* Mobiel Landscape (telefoon gekanteld): compactere header */
     @media (orientation: landscape) and (max-height: 540px) {
       body {
         padding-top: max(0.45rem, env(safe-area-inset-top));
@@ -116,25 +224,6 @@
         display: none;
       }
 
-      .players-board {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 0.6rem;
-      }
-
-      .player-card {
-        padding: 0.65rem;
-        gap: 0.45rem;
-        min-width: 0;
-      }
-
-      .player-title {
-        font-size: 0.98rem;
-      }
-
-      .bingo-grid {
-        gap: 4px;
-      }
-
       .cell-btn {
         aspect-ratio: auto;
         min-height: 36px;
@@ -142,17 +231,8 @@
         border-radius: 0.5rem;
       }
 
-      .cell-symbol {
-        font-size: 0.95rem;
-      }
-
       .cell-hint {
         display: none;
-      }
-
-      .bingo-banner {
-        padding: 0.35rem 0.5rem;
-        font-size: 0.75rem;
       }
     }
   </style>
@@ -232,8 +312,39 @@
 
     <!-- Speelbord met bingokaarten per speler -->
     <section id="gameSection" class="hidden">
-      <div id="playersBoard" class="players-board grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+      <!-- Subtiele zoom- en weergavebalk (werkt samen met 2-vinger pinch-to-zoom) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 px-3 py-2 rounded-xl bg-slatePanel/90 border border-slateBorder text-xs sm:text-sm">
+        <div class="flex items-center gap-2 text-slate-300">
+          <span aria-hidden="true">🤏</span>
+          <span>Knijp met 2 vingers om in/uit te zoomen (<strong id="colCountLabel" class="text-skyAccent">1 kolom</strong>)</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            id="zoomOutBtn"
+            type="button"
+            title="Uitzoomen (meer spelers naast elkaar)"
+            class="px-2.5 py-1 rounded-lg bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent font-bold active:scale-95 transition"
+          >
+            − Uitzoomen
+          </button>
+          <button
+            id="zoomInBtn"
+            type="button"
+            title="Inzoomen (grotere kaarten)"
+            class="px-2.5 py-1 rounded-lg bg-slateSoft text-slate-100 border border-slateBorder hover:border-skyAccent font-bold active:scale-95 transition"
+          >
+            + Inzoomen
+          </button>
+        </div>
+      </div>
+
+      <div id="playersBoard" class="players-board"></div>
     </section>
+  </div>
+
+  <!-- Zwevende zoom-indicator tijdens pinch-beweging -->
+  <div id="zoomToast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-slate-900/95 border border-skyAccent/60 text-skyAccent text-xs font-bold shadow-xl pointer-events-none">
+    Weergave: 2 kolommen
   </div>
 
   <!-- Aangepaste bevestigingsdialoog (vervangt confirm() volgens richtlijnen) -->
@@ -295,6 +406,11 @@
     const editPlayersBtn = document.getElementById("editPlayersBtn");
     const resetChecksBtn = document.getElementById("resetChecksBtn");
 
+    const zoomOutBtn = document.getElementById("zoomOutBtn");
+    const zoomInBtn = document.getElementById("zoomInBtn");
+    const colCountLabel = document.getElementById("colCountLabel");
+    const zoomToast = document.getElementById("zoomToast");
+
     const confirmModal = document.getElementById("confirmModal");
     const cancelResetBtn = document.getElementById("cancelResetBtn");
     const confirmResetBtn = document.getElementById("confirmResetBtn");
@@ -310,11 +426,46 @@
     // Applicatiestatus
     let state = {
       started: false,
+      cols: null, // null = automatisch bepalen op basis van schermbreedte/oriëntatie
       players: [
         { id: generateId(), name: "Speler 1", checked: {} },
         { id: generateId(), name: "Speler 2", checked: {} }
       ]
     };
+
+    // Bepaal standaard aantal kolommen op basis van schermgrootte en oriëntatie
+    function getDefaultCols() {
+      const w = window.innerWidth;
+      const isLandscape = window.innerWidth > window.innerHeight;
+      if (w >= 1100) return 3;
+      if (w >= 768 || (isLandscape && w >= 520)) return 2;
+      return 1;
+    }
+
+    // Pas het aantal kolommen (1 t/m 4) toe op het bord
+    let toastTimer = null;
+    function applyLayoutCols(newCols, showFeedback = false) {
+      const clamped = Math.max(1, Math.min(4, Number(newCols) || 1));
+      state.cols = clamped;
+      playersBoard.style.setProperty("--grid-cols", String(clamped));
+      playersBoard.setAttribute("data-cols", String(clamped));
+
+      if (colCountLabel) {
+        colCountLabel.textContent = clamped === 1 ? "1 kolom" : `${clamped} kolommen`;
+      }
+      if (zoomOutBtn) zoomOutBtn.disabled = clamped >= 4;
+      if (zoomInBtn) zoomInBtn.disabled = clamped <= 1;
+
+      if (showFeedback && zoomToast) {
+        zoomToast.textContent = clamped === 1 ? "Weergave: 1 speler per rij" : `Weergave: ${clamped} spelers naast elkaar`;
+        zoomToast.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          zoomToast.classList.add("hidden");
+        }, 1200);
+      }
+      saveState();
+    }
 
     // Status opslaan in localStorage
     function saveState() {
@@ -334,6 +485,7 @@
         if (Array.isArray(parsed.players) && parsed.players.length > 0) {
           state = {
             started: Boolean(parsed.started),
+            cols: typeof parsed.cols === "number" ? Math.max(1, Math.min(4, parsed.cols)) : null,
             players: parsed.players.map((p, idx) => ({
               id: p.id || `player-${idx}`,
               name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : `Speler ${idx + 1}`,
@@ -404,8 +556,8 @@
 
         const badge = document.createElement("span");
         badge.className = isBingo
-          ? "text-xs font-extrabold px-3 py-1.5 rounded-full bg-bingoGreen text-emerald-950 whitespace-nowrap tracking-wide"
-          : "text-xs font-bold px-3 py-1.5 rounded-full bg-slateSoft text-slate-300 whitespace-nowrap";
+          ? "player-badge text-xs font-extrabold px-3 py-1.5 rounded-full bg-bingoGreen text-emerald-950 whitespace-nowrap tracking-wide"
+          : "player-badge text-xs font-bold px-3 py-1.5 rounded-full bg-slateSoft text-slate-300 whitespace-nowrap";
         badge.textContent = isBingo ? "BINGO!" : `${checkedCount} / ${totalCount}`;
 
         header.appendChild(title);
@@ -462,7 +614,7 @@
 
           if (isChecked) {
             const checkMark = document.createElement("span");
-            checkMark.className = "absolute top-1 right-1.5 text-xs font-extrabold text-bingoGreen";
+            checkMark.className = "absolute top-0.5 right-1 text-[10px] sm:text-xs font-extrabold text-bingoGreen";
             checkMark.textContent = "✓";
             btn.appendChild(checkMark);
           }
@@ -498,6 +650,8 @@
     // Schakel naar het bingobord
     function showGame() {
       state.started = true;
+      const initialCols = state.cols !== null ? state.cols : getDefaultCols();
+      applyLayoutCols(initialCols, false);
       saveState();
       setupSection.classList.add("hidden");
       gameSection.classList.remove("hidden");
@@ -505,6 +659,79 @@
       resetChecksBtn.classList.remove("hidden");
       renderBoard();
     }
+
+    // Two-finger pinch-to-zoom detectie op het speelbord
+    let pinchStartDist = 0;
+    let pinchStartCols = 1;
+    let isPinching = false;
+
+    function getTouchDistance(t1, t2) {
+      const dx = t1.clientX - t2.clientX;
+      const dy = t1.clientY - t2.clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    gameSection.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        isPinching = true;
+        pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
+        pinchStartCols = state.cols !== null ? state.cols : getDefaultCols();
+      }
+    }, { passive: true });
+
+    gameSection.addEventListener("touchmove", (e) => {
+      if (!isPinching || e.touches.length !== 2 || pinchStartDist <= 0) return;
+
+      const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
+      const ratio = currentDist / pinchStartDist;
+
+      // Subtiele visuele meebeweging tijdens het knijpen
+      const clampedVisual = Math.max(0.86, Math.min(1.14, ratio));
+      playersBoard.style.transform = `scale(${clampedVisual})`;
+
+      // Bepaal hoeveel kolommen erbij of eraf moeten bij voldoende knijpbeweging
+      // ratio < 1 betekent vingers naar elkaar toe (uitzoomen -> meer kolommen)
+      // ratio > 1 betekent vingers uit elkaar (inzoomen -> minder kolommen, grotere kaarten)
+      let colDelta = 0;
+      if (ratio <= 0.62) colDelta = 2;
+      else if (ratio <= 0.82) colDelta = 1;
+      else if (ratio >= 1.45) colDelta = -2;
+      else if (ratio >= 1.22) colDelta = -1;
+
+      const targetCols = Math.max(1, Math.min(4, pinchStartCols + colDelta));
+      if (targetCols !== state.cols) {
+        applyLayoutCols(targetCols, true);
+      }
+    }, { passive: true });
+
+    function endPinch() {
+      if (isPinching) {
+        isPinching = false;
+        pinchStartDist = 0;
+        playersBoard.style.transform = "";
+      }
+    }
+
+    gameSection.addEventListener("touchend", endPinch, { passive: true });
+    gameSection.addEventListener("touchcancel", endPinch, { passive: true });
+
+    // Fallback zoomknoppen (+ Inzoomen / - Uitzoomen)
+    zoomOutBtn.addEventListener("click", () => {
+      const current = state.cols !== null ? state.cols : getDefaultCols();
+      applyLayoutCols(current + 1, true);
+    });
+
+    zoomInBtn.addEventListener("click", () => {
+      const current = state.cols !== null ? state.cols : getDefaultCols();
+      applyLayoutCols(current - 1, true);
+    });
+
+    // Pas standaardkolommen aan bij draaien van scherm als gebruiker nog niet handmatig heeft gezoomd
+    window.addEventListener("resize", () => {
+      if (state.started && state.cols === null) {
+        applyLayoutCols(getDefaultCols(), false);
+      }
+    });
 
     // Event listeners voor instellingen en acties
     applyCountBtn.addEventListener("click", () => {
